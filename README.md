@@ -1,94 +1,96 @@
-# Interactive Robot Kinematics Simulator
+# Interactive Robot Kinematics
 
-> An interactive, browser-based 3D simulator for building custom robot arms and visualizing forward and inverse kinematics using Denavit-Hartenberg (DH) parameters. Built with Three.js.
+An educational and research-oriented browser-based 3D simulator for robot arm kinematics. This project runs entirely in the browser and is designed to help learners and researchers experiment with Denavit-Hartenberg (DH) modeling, forward kinematics, and inverse kinematics in real time.
 
-  
 ![Interactive Robot Kinematics Demo](Interactive_Robot_Builder.gif)
 
-### [Live Demo &raquo;](https://vtavakkoli.github.io/interactive-robot-kinematics/)
+## Live Demo
+
+🚀 **This project is already live on GitHub Pages:**
+
+### https://vtavakkoli.github.io/interactive-robot-kinematics/
 
 ---
 
-## 🤖 About The Project
+## Overview
 
-This project was created as an educational tool to help students, educators, and robotics enthusiasts intuitively understand the core concepts of robot arm kinematics. It provides a hands-on environment to see the direct impact of DH parameters on a robot's structure and to explore the relationship between joint space and Cartesian space.
+**Interactive Robot Kinematics** is a single-file web simulator (`index.html`) built for clarity, accessibility, and hands-on learning. The app allows users to create and modify serial robot arms directly in the browser while observing geometric and kinematic effects instantly in a 3D scene.
 
-Instead of just reading theory, users can build, manipulate, and solve robotic arms right in their web browser with zero setup.
+The repository intentionally keeps a simple static structure to preserve GitHub Pages compatibility and educational transparency.
 
-## ✨ Features
+## Features
 
-*   **Dynamic Robot Creation**: Add or remove links on the fly to build robots of varying complexity.
-*   **Revolute & Prismatic Joints**: Supports both rotating (revolute) and sliding (prismatic) joints.
-*   **Switchable DH Conventions**: Instantly switch between **Standard DH** and **Modified DH (Craig)** conventions to see how they differ.
-*   **Interactive DH Table**: Directly click and edit any DH parameter (`α`, `a`, d, `θ`) in the table for instant visual feedback.
-*   **Forward Kinematics (FK)**: Control each joint variable (`q`) individually using sliders and observe the resulting end-effector pose.
-*   **Inverse Kinematics (IK)**: Set a 3D target for the end-effector and watch the simulator solve for the required joint angles using the Jacobian Transpose method.
-*   **Real-time 3D Visualization**: Built with **Three.js** for a smooth, interactive 3D environment, complete with coordinate frames for each joint.
-*   **Detailed Pose Information**: The UI shows the active DH convention and the precise real-time pose (position and orientation) of the end-effector.
+- **Standard and Modified DH conventions**
+  - Switch between Standard DH and Modified DH (Craig) conventions.
+- **Revolute and prismatic joints**
+  - Add/remove links dynamically with support for both joint types.
+- **Forward kinematics**
+  - Manipulate joint variables (`q`) and observe resulting end-effector pose.
+- **Inverse kinematics**
+  - Move toward a Cartesian target using an iterative Jacobian-transpose-based approach.
+- **Editable DH table**
+  - Click-to-edit DH parameters (`α`, `a`, `d`, `θ`) directly in the interface.
+- **Real-time 3D visualization**
+  - Rendered with Three.js with coordinate frames, links, joints, and end-effector updates.
 
-## 🚀 Getting Started
+## Tech Stack
 
-This project is a single HTML file with no external dependencies to install. You can run it locally in two simple steps.
+- **HTML, CSS, JavaScript**
+- **Three.js**
+- **lil-gui**
 
-### Prerequisites
+## Usage
 
-You only need a modern web browser that supports WebGL (like Chrome, Firefox, or Safari).
+### In the live app
 
-### Local Installation
+1. Add revolute/prismatic joints from **Settings & Actions**.
+2. Tune joint variables in **Joint Controls (q)**.
+3. Edit geometric DH values from the table on the left.
+4. Select DH convention (Standard or Modified).
+5. Set IK target coordinates and click **Go to Target**.
 
-1.  **Clone the repository:**
-    ```sh
-    git clone https://github.com/vtavakkoli/interactive-robot-kinematics.git
-    ```
-2.  **Open the file:**
-    Navigate to the cloned directory and open the `index.html` file in your browser.
-    ```sh
-    cd interactive-robot-kinematics
-    # On Windows
-    start index.html
-    # On macOS
-    open index.html
-    # On Linux
-    xdg-open index.html
-    ```
+### Run locally (no build required)
 
----
+Because this is a static single-file app, local usage is simple:
 
-## 🎮 How to Use the Simulator
+```bash
+git clone https://github.com/vtavakkoli/interactive-robot-kinematics.git
+cd interactive-robot-kinematics
+```
 
-1.  **Navigate the 3D Scene**:
-    *   **Orbit**: Left-click and drag.
-    *   **Pan**: Right-click and drag or Arrow Keys.
-    *   **Zoom**: Scroll the mouse wheel.
+Open `index.html` directly in your browser, or use a lightweight static server if preferred.
 
-2.  **Build Your Robot**:
-    *   Use the **"Add Revolute Joint"** or **"Add Prismatic Joint"** buttons in the `Settings & Actions` panel.
-    *   Use **"Remove Last Link"** or **"Clear All Links"** to modify the structure.
+Examples:
 
-3.  **Control Joints (Forward Kinematics)**:
-    *   Adjust the sliders in the `Joint Controls (q)` panel. Each slider corresponds to a joint variable (`θ` for revolute, `d` for prismatic).
-    *   The 3D model and the end-effector pose display will update in real-time.
+```bash
+# Python 3
+python -m http.server 8000
+# Then open http://localhost:8000
+```
 
-4.  **Edit DH Parameters**:
-    *   The table on the left shows the DH parameters for your robot.
-    *   Click on any cell with a light yellow background to type in a new value. Press `Enter` to confirm.
+## Contributing
 
-5.  **Use Inverse Kinematics (IK)**:
-    *   In the `Inverse Kinematics` panel, set the desired **Target X, Y, Z** coordinates. A red sphere will mark the target's location.
-    *   Click the **"Go to Target"** button. The robot arm will iteratively move to reach the target.
-    *   Click **"Stop"** to halt the IK process.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-## 🛠️ Built With
+## Roadmap
 
-*   [**Three.js**](https://threejs.org/) - The core 3D graphics library.
-*   [**lil-gui**](https://lil-gui.georgealways.com/) - A lightweight graphical user interface for the control panels.
-*   **HTML, CSS, & JavaScript** - The foundation of the web.
+Planned future improvements include:
 
-## 📄 License
+- Joint limits
+- Singularity awareness and diagnostics
+- Improved inverse kinematics solver
+- URDF import/export
+- Trajectory planning
+- Export/import of robot configurations
 
-Distributed under the MIT License. See `LICENSE` for more information.
+## Author
 
-## 🙏 Acknowledgments
+Written by **Vahid Tavakkoli (2026)**.
 
-*   Created by **Vahid Tavakkoli** for educational purposes.
-*   A great resource for learning kinematics: [Modern Robotics by Kevin M. Lynch and Frank C. Park](http://modernrobotics.org/).
+## License
+
+This project is licensed under the **MIT License**.
+
+Copyright (c) 2026 Vahid Tavakkoli
+
+See [LICENSE](LICENSE) for full text.
