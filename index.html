@@ -2,319 +2,1156 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive Robot Builder with IK</title>
-    <style>
-        body { margin: 0; font-family: Arial, sans-serif; overflow: hidden; background-color: #f0f0f0; }
-        #container { width: 100vw; height: 100vh; }
-        #gui-container {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            max-height: calc(100vh - 20px);
-            overflow-y: auto;
-            z-index: 100;
-            background-color: rgba(230, 230, 230, 0.8);
-            border-radius: 5px;
-            padding: 5px;
-        }
-        #gui-container::-webkit-scrollbar { width: 8px; }
-        #gui-container::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 4px; }
-        #gui-container::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
-        #gui-container::-webkit-scrollbar-thumb:hover { background: #555; }
-
-        #info {
-            position: absolute;
-            bottom: 10px;
-            left: 10px;
-            padding: 10px;
-            background-color: rgba(0,0,0,0.7);
-            color: white;
-            border-radius: 5px;
-            font-size: 0.9em;
-        }
-
-        #dh-table-container {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background-color: rgba(255, 255, 255, 0.85);
-            border-radius: 8px;
-            padding: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            font-family: 'Consolas', 'Menlo', monospace;
-            font-size: 14px;
-        }
-        #dh-table { border-collapse: collapse; text-align: center; }
-        #dh-table th, #dh-table td { padding: 6px 12px; border: 1px solid #ccc; }
-        #dh-table th { background-color: #e9e9e9; }
-        .variable-param { font-weight: bold; background-color: #d4edda; color: #155724; }
-        .variable-param .q-label { font-size: 0.8em; color: #555; display: block; }
-
-        .editable { cursor: pointer; background-color: #fffde7; }
-        .editable:hover { background-color: #fff9c4; }
-        .editable input {
-            width: 60px; padding: 2px; border: 1px solid #007bff; border-radius: 2px;
-            text-align: center; font-family: inherit; font-size: inherit; -moz-appearance: textfield;
-        }
-        .editable input::-webkit-outer-spin-button, .editable input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .lil-gui { font-size: 12px !important; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Kinematics · Interactive 3D Simulator</title>
+<style>
+    :root {
+        --ink: #172335;
+        --muted: #59697e;
+        --line: #dfe5ec;
+        --soft: #f5f7fa;
+        --accent: #f36820;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --pad: clamp(18px, 1.8vw, 32px);
+        --gap: clamp(12px, 2.2vh, 26px);
+        font: 14px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+    }
+    * { box-sizing: border-box }
+    body, h1, h2, p { margin: 0 }
+    body { background: white }
+    button, select, input, a { color: inherit; font: inherit }
+    button, a, .select {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        border: 1px solid #d5dce5; border-radius: 7px; background: white;
+        min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 550;
+        text-decoration: none; cursor: pointer; white-space: nowrap;
+    }
+    button:hover, .select:hover, summary:hover { background: var(--soft); border-color: #b6c1d0 }
+    :focus-visible { outline: 3px solid #3174cd; outline-offset: 2px }
+    button:disabled { opacity: .46; cursor: default }
+    .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+    .square { width: 35px; padding: 0 }
+    .row, h2, nav, header, .actions, .joint-name { display: flex; align-items: center; gap: 10px }
+    .row, header { justify-content: space-between }
+    header {
+        background: #141f2f; color: white; height: 64px; padding: 0 var(--pad);
+    }
+    h1 { font-size: 20px; font-weight: 620; letter-spacing: -.65px }
+    #logo { color: #ff803d; width: 36px; height: 36px; margin-right: 2px }
+    header button, header a { background: transparent; color: #edf2fa; border-color: transparent }
+    header button:hover, header a:hover { background: #29364a; border-color: transparent }
+    #reset { border-color: #4a5667; margin-left: 6px }
+    nav a { width: 36px; padding: 0 }
+    nav a .icon { width: 20px; height: 20px }
+    h2 { font-size: 16px; font-weight: 620; letter-spacing: -.35px }
+    h2 .icon { color: #536479; width: 19px; height: 19px }
+    main {
+        display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 410px);
+        grid-template-rows: minmax(360px, 1fr) auto;
+        height: calc(100dvh - 64px); min-height: 620px;
+    }
+    #viewport {
+        position: relative; isolation: isolate; overflow: hidden;
+        background: radial-gradient(ellipse at 48% 35%, #fafbfc, #e6ecf2);
+    }
+    #viewport.expanded { position: fixed; inset: 0; z-index: 4 }
+    #scene, #scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+    #scene { display: grid; place-items: center; padding: 0 15%; text-align: center }
+    .tools {
+        position: absolute; top: 20px; left: var(--pad); right: var(--pad);
+        pointer-events: none; align-items: flex-start;
+    }
+    .tools > * { pointer-events: auto }
+    .tools .select, .tool-group, #expand {
+        border: 1px solid #d4dce6; box-shadow: 0 2px 5px #2239570c;
+        background: #ffffffed; border-radius: 8px;
+    }
+    .select { position: relative; padding: 0; gap: 0 }
+    .select .icon { position: absolute; top: 50%; transform: translateY(-50%); right: 9px; pointer-events: none; width: 15px }
+    .select > .icon:first-child { left: 11px; width: 17px }
+    select {
+        appearance: none; border: 0; background: transparent; border-radius: inherit;
+        padding: 0 30px 0 11px; height: 34px; cursor: pointer;
+    }
+    #view { padding-left: 36px; height: 36px }
+    .tool-group { display: flex; gap: 2px; padding: 3px }
+    .tool-group button { min-height: 30px; width: 33px; border: 0; background: transparent; border-radius: 5px }
+    .tool-group button:hover, #expand:hover { background: #eff2f6 }
+    .tool-group button[aria-pressed=true] { color: #b94508; background: #ffebde }
+    #expand { height: 38px; width: 38px }
+    #gizmo { position: absolute; bottom: 14px; left: var(--pad); width: 85px; height: 85px; pointer-events: none }
+    .hint {
+        position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+        color: #516276; font-size: 12px; white-space: nowrap; gap: 8px;
+        pointer-events: none; text-shadow: 0 1px 2px white;
+    }
+    .hint .icon { width: 15px }
+    .hint span { opacity: .5 }
+    @media (pointer: coarse) { .hint { display: none } }
+    .zoom { position: absolute; right: var(--pad); bottom: 20px; flex-direction: column }
+    #dh { border-top: 1px solid #cfd7e2; min-width: 0 }
+    #dh > .row { padding: 12px var(--pad) }
+    .table-wrap { max-height: 26vh; overflow: auto; scrollbar-width: thin }
+    table { border-spacing: 0; width: 100%; table-layout: fixed; text-align: center; font-size: 13px }
+    th {
+        background: #f3f6f9; color: var(--muted); font-weight: 550; position: sticky; top: 0;
+        height: 34px; border-block: 1px solid var(--line); z-index: 1;
+    }
+    td { padding: 0; border-bottom: 1px solid #e8edf2; height: clamp(34px, 4.8vh, 50px) }
+    tr:last-child td { border-bottom: 0 }
+    td:first-child, th:first-child { text-align: left; padding-left: var(--pad); width: 23% }
+    .joint-name { font-weight: 600 }
+    .joint-name span { font-size: 12px; color: var(--muted); font-weight: 400 }
+    .symbol { font-size: 14px; font-weight: 650; color: var(--ink) }
+    input[type=number] {
+        font: 13px var(--mono); min-width: 0; width: 100%; text-align: center; background: transparent;
+        appearance: textfield; -moz-appearance: textfield; border: 0; padding: 0; color: var(--ink);
+    }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { appearance: none; margin: 0 }
+    td input[type=number], .variable {
+        display: inline-block; max-width: 94px; border-radius: 5px; line-height: 26px;
+        font: 13px/26px var(--mono);
+    }
+    td input:hover, td input:focus { background: #eff3f8 }
+    .variable { color: #ac4109; background: #fff0e6; font-weight: 600; width: 100% }
+    #panel {
+        grid-column: 2; grid-row: 1 / 3; border-left: 1px solid var(--line);
+        display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin;
+    }
+    #panel section { padding: var(--gap) var(--pad); border-bottom: 1px solid var(--line) }
+    #panel section:last-child { border: 0 }
+    #joints { flex: 1; display: flex; flex-direction: column; gap: var(--gap) }
+    .count { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 5px; background: #eef2f6; color: #506077 }
+    #controls { display: grid; gap: calc(.8 * var(--gap)); flex: 1; align-content: space-evenly }
+    .joint-name .icon { color: #6b798b; width: 16px }
+    .control .joint-name span { font-size: 13px }
+    .field {
+        border: 1px solid #d7dfe8; border-radius: 6px; min-width: 0; background: #f9fafc;
+        color: var(--muted); padding: 0 9px; display: flex; align-items: center; gap: 6px;
+        font-size: 12px; height: 34px;
+    }
+    .field:focus-within { outline: 2px solid #3174cd; background: white }
+    .field input[type=number] { outline: none; text-align: right; height: 100% }
+    .control .field { width: 88px; height: 29px }
+    input[type=range] {
+        width: 100%; appearance: none; margin: 2px 0 0; cursor: pointer; display: block;
+        height: 20px; background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+        height: 5px; border-radius: 5px;
+        background: linear-gradient(to right, var(--accent) var(--fill), #e3e8ef var(--fill));
+    }
+    input[type=range]::-moz-range-track { height: 5px; border-radius: 5px; background: #e3e8ef }
+    input[type=range]::-moz-range-progress { background: var(--accent); height: 5px; border-radius: 5px }
+    input[type=range]::-webkit-slider-thumb {
+        appearance: none; width: 15px; height: 15px; background: white;
+        border-radius: 50%; border: 3px solid var(--accent); margin-top: -5px; box-shadow: 0 1px 3px #17233535;
+    }
+    input[type=range]::-moz-range-thumb { background: white; border-radius: 50%; border: 3px solid var(--accent); width: 10px; height: 10px }
+    .actions > :first-child { flex: 1 }
+    .menu { position: relative }
+    .menu > button { width: 100% }
+    #choices {
+        position: absolute; left: 0; right: 0; top: calc(100% + 4px); padding: 4px;
+        background: white; border: 1px solid var(--line); border-radius: 8px;
+        box-shadow: 0 5px 25px #17233520; z-index: 3;
+    }
+    #choices button { width: 100%; border: 0; justify-content: flex-start }
+    #clear:hover, .danger { color: #b52731 }
+    .caption, .empty, #status { font-size: 12px; color: var(--muted); margin: 12px 0 7px }
+    .fields { display: flex; gap: 8px; margin-bottom: 14px }
+    .fields .field { flex: 1 }
+    .x { color: #cc3847 } .y { color: #138059 } .z { color: #2863c5 }
+    .primary { background: #f9732c; border-color: #eb641d; color: #261302; font-weight: 620 }
+    .primary:not(:disabled):hover { background: #ff8545; border-color: #f67226 }
+    #ik .actions button { height: 38px }
+    #empty { text-align: center; padding-bottom: 12px }
+    #status:empty { display: none }
+    #status { margin-bottom: 0 }
+    .live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #137650 }
+    .live:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1daa73; box-shadow: 0 0 0 3px #dff6ec }
+    .values { display: grid; grid-template-columns: repeat(3, 1fr); font: 13px var(--mono); gap: 6px }
+    .values b { margin-right: 6px; font: 600 12px Arial, sans-serif }
+    #angles b { color: var(--muted) }
+    dialog {
+        color: var(--ink); width: min(460px, 92vw); border-radius: 14px; border: 0;
+        padding: 24px; box-shadow: 0 16px 70px #11203433;
+    }
+    dialog::backdrop { background: #0c172a66 }
+    dialog p { margin: 14px 0; color: #45566d }
+    dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px }
+    [hidden] { display: none !important }
+    @media (max-height: 800px) {
+        :root { --gap: 12px }
+        #dh > .row { padding-block: 8px }
+        #controls { gap: 7px }
+        .caption { margin-top: 9px }
+    }
+    @media (max-width: 950px) {
+        main { grid-template-columns: minmax(0, 1fr) 315px }
+        .hint { display: none }
+        td:first-child span, td:first-child .icon { display: none }
+        td:first-child, th:first-child { width: 15% }
+        .variable, td input[type=number] { max-width: 70px }
+    }
+    @media (max-width: 780px) {
+        :root { --pad: 16px; --gap: 18px }
+        header { height: 56px }
+        h1 { font-size: 17px }
+        #logo { width: 29px; height: 29px }
+        nav, header .row { gap: 5px }
+        nav button, #reset { width: 34px; margin: 0; padding: 0 }
+        nav span { display: none }
+        main { display: flex; flex-direction: column; height: auto }
+        #viewport { height: clamp(320px, 46svh, 510px); border-bottom: 1px solid var(--line) }
+        #viewport.expanded { height: 100dvh }
+        .tools { top: 12px; left: 12px; right: 12px; gap: 4px }
+        .tools .actions { gap: 5px }
+        .tool-group button { width: 30px }
+        #view { padding-left: 30px; padding-right: 27px; font-size: 12px }
+        .select > .icon:first-child { left: 7px }
+        #gizmo { bottom: 6px; left: 8px; width: 64px; height: 64px }
+        .zoom { right: 12px; bottom: 12px }
+        #panel { border: 0; overflow: visible }
+        #controls { gap: 10px }
+        input[type=range] { height: 26px }
+        .control .field { height: 32px }
+        #dh { order: 2; padding-bottom: 18px }
+        #dh h2 { font-size: 14px }
+        td:first-child .joint-name { justify-content: center }
+        #convention { font-size: 12px }
+        .table-wrap { max-height: none }
+        td { height: 40px }
+        td:first-child, th:first-child { padding-left: 10px }
+        td input[type=number], .variable, th { font-size: 12px }
+    }
+    @media (max-width: 365px) {
+        nav a, #dh .icon:first-child { display: none }
+        #dh > .row { padding-inline: 8px; gap: 4px }
+        #dh h2 { font-size: 13px }
+    }
+</style>
 </head>
 <body>
-    <div id="container"></div>
-    <div id="gui-container"></div>
-    <div id="info">
-        Created by Vahid Tavakkoli for educational purposes<br>
-        <hr style="border-color: #555; margin: 5px 0;">
-        Active Convention: <span id="active-convention">Standard DH</span><br>
-        End-Effector Pose:<br>
-        Position (X,Y,Z): <span id="ee-pos">-,-,-</span><br>
-        Orientation (RPY deg): <span id="ee-rot">-,-,-</span>
+<header>
+    <div class="row">
+        <svg id="logo" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 36h23M6 35l2-6h13l2 6M11 23L6 13M19 22l-5-10M15 7l12 5M13 14l12 4M31 19l3 4m-6 3 1-3 6-3 3 2"/>
+            <circle cx="10" cy="10" r="5.6"/><circle cx="29" cy="15.5" r="4.3"/><path d="M9 29a6 6 0 1 1 11 0"/>
+        </svg>
+        <h1>Robot Kinematics</h1>
     </div>
-    <div id="dh-table-container">
-        <h3>Denavit-Hartenberg Parameters</h3>
-        <table id="dh-table">
-            <thead><tr><th>Joint (i)</th><th>α<sub>i-1</sub> (deg)</th><th>a<sub>i-1</sub> (m)</th><th>d<sub>i</sub> (m)</th><th>θ<sub>i</sub> (deg)</th></tr></thead>
-            <tbody id="dh-table-body"></tbody>
-        </table>
-    </div>
+    <nav>
+        <a href="https://github.com/vtavakkoli/interactive-robot-kinematics" target="_blank" rel="noopener" aria-label="GitHub repository" title="GitHub repository" data-icon="github"></a>
+        <button id="guide" data-icon="book" aria-label="Quick guide"><span>Quick guide</span></button>
+        <button id="reset" data-icon="reset" aria-label="Reset robot"><span>Reset robot</span></button>
+    </nav>
+</header>
+<main>
+    <section id="viewport" aria-label="3D robot viewport">
+        <div id="scene">Loading 3D view…</div>
+        <div class="tools row">
+            <label class="select" data-icon="cube">
+                <select id="view" aria-label="Camera view">
+                    <option>Perspective</option><option>Top</option><option>Front</option><option>Side</option>
+                </select>
+                <span data-icon="down"></span>
+            </label>
+            <div class="actions">
+                <div class="tool-group">
+                    <button class="square" id="grid" data-icon="grid" title="Toggle grid" aria-pressed="true"></button>
+                    <button class="square" id="frames" data-icon="axes" title="Toggle joint frames" aria-pressed="false"></button>
+                    <button class="square" id="fit" data-icon="fit" title="Fit robot to view"></button>
+                </div>
+                <button class="square" id="expand" data-icon="expand" title="Expand viewport" aria-pressed="false"></button>
+            </div>
+        </div>
+        <canvas id="gizmo" width="240" height="240" aria-hidden="true"></canvas>
+        <div class="hint row" data-icon="mouse">Drag to orbit <span>·</span> Scroll to zoom <span>·</span> Right-drag to pan</div>
+        <div class="tool-group zoom">
+            <button id="in" data-icon="plus" title="Zoom in"></button>
+            <button id="out" data-icon="minus" title="Zoom out"></button>
+        </div>
+    </section>
+    <section id="dh">
+        <div class="row">
+            <h2 data-icon="table" title="Denavit–Hartenberg parameters">DH parameters</h2>
+            <label class="select">
+                <select id="convention" aria-label="DH convention">
+                    <option value="standard">Standard DH</option>
+                    <option value="modified">Modified DH (Craig)</option>
+                </select>
+                <span data-icon="down"></span>
+            </label>
+        </div>
+        <div class="table-wrap">
+            <table aria-label="Denavit–Hartenberg parameters">
+                <thead><tr><th>Joint</th><th><span class="symbol">α</span> (°)</th><th><span class="symbol">a</span> (m)</th><th><span class="symbol">d</span> (m)</th><th><span class="symbol">θ</span> (°)</th></tr></thead>
+                <tbody id="rows"></tbody>
+            </table>
+            <p class="empty" id="empty" hidden>Add a joint to edit its parameters.</p>
+        </div>
+    </section>
+    <aside id="panel" aria-label="Robot controls">
+        <section id="joints">
+            <div class="row"><h2 data-icon="sliders">Joint controls</h2><span class="count" id="count"></span></div>
+            <div id="controls"></div>
+            <div class="actions">
+                <div class="menu">
+                    <button id="add" data-icon="plus" aria-expanded="false" aria-controls="choices">Add joint<span data-icon="down"></span></button>
+                    <div id="choices" hidden>
+                        <button data-icon="rotate" id="revolute">Revolute</button>
+                        <button data-icon="linear" id="prismatic">Prismatic</button>
+                    </div>
+                </div>
+                <button id="remove" class="square" title="Remove last joint" data-icon="minus"></button>
+                <button id="clear" class="square" title="Clear all joints" data-icon="trash"></button>
+            </div>
+        </section>
+        <section id="ik">
+            <h2 data-icon="target">Inverse kinematics</h2>
+            <p class="caption">Target position (m)</p>
+            <div class="fields">
+                <label class="field"><b class="x">X</b><input id="x" aria-label="Target X in metres" type="number" step=".01" min="-2" max="2"></label>
+                <label class="field"><b class="y">Y</b><input id="y" aria-label="Target Y in metres" type="number" step=".01" min="-2" max="2"></label>
+                <label class="field"><b class="z">Z</b><input id="z" aria-label="Target Z in metres" type="number" step=".01" min="0" max="2"></label>
+            </div>
+            <div class="actions">
+                <button id="move" class="primary" data-icon="play">Move to target</button>
+                <button id="stop" data-icon="stop" disabled>Stop</button>
+            </div>
+            <p id="status" role="status"></p>
+        </section>
+        <section id="pose">
+            <div class="row"><h2 data-icon="box">End-effector pose</h2><span class="live" id="live">Live</span></div>
+            <p class="caption">Position (m)</p>
+            <div class="values" id="position"></div>
+            <p class="caption">Orientation (°)</p>
+            <div class="values" id="angles"></div>
+        </section>
+    </aside>
+</main>
+<dialog id="help">
+    <div class="row"><h2>Quick guide</h2><button class="square" title="Close guide" data-icon="close" onclick="this.closest('dialog').close()"></button></div>
+    <p><strong>Explore the model.</strong> Drag to orbit, right-drag to pan and scroll to zoom. On touchscreens, use two fingers to pan or pinch. Toggle joint frames to inspect each axis.</p>
+    <p><strong>Forward kinematics.</strong> Use the sliders or enter a joint value. Revolute joints change θ in degrees and prismatic joints change d in metres. The pose follows the tool frame in robot coordinates, with Z pointing up.</p>
+    <p><strong>Build a chain.</strong> Add or remove joints, then edit the unshaded Denavit–Hartenberg cells. Press Enter to save or Escape to cancel. Orange cells follow the joint controls. Switching conventions reinterprets the same parameters.</p>
+    <p><strong>Inverse kinematics.</strong> Enter a target in metres. The violet marker shows its position. The solver tries to reach it within 5 mm. It does not enforce mechanical limits or check collisions.</p>
+    <p>Created by Vahid Tavakkoli for educational purposes.</p>
+</dialog>
+<dialog id="confirm">
+    <h2 id="question"></h2><p id="description"></p>
+    <form method="dialog"><button value="cancel" autofocus>Cancel</button><button id="accept" value="ok"></button></form>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+'use strict';
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19"></script>
+const $ = id => document.getElementById(id);
+const icons = {
+    github: '<path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.67-3.71-1.3-3.71-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.68 2.58 1.2 3.2.92.1-.71.38-1.2.7-1.48-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .92-.3 3.03 1.12a10.46 10.46 0 0 1 5.51 0c2.1-1.42 3.02-1.12 3.02-1.12.61 1.51.23 2.63.11 2.91a4.25 4.25 0 0 1 1.14 2.95c0 4.23-2.57 5.15-5.02 5.43.4.34.75 1.01.75 2.04v3.03c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/>',
+    book: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
+    reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>',
+    cube: '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>',
+    axes: '<path d="M6 3v14h15M6 17l-3 4M3 6l3-3 3 3m9 8 3 3-3 3M6 17l10-10m-5 0h5v5"/>',
+    fit: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/>',
+    expand: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+    shrink: '<path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/>',
+    mouse: '<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>',
+    plus: '<path d="M4 12h16M12 4v16"/>',
+    minus: '<path d="M4 12h16"/>',
+    table: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M2 14h20M9 9v11"/>',
+    sliders: '<path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="10.5" cy="18" r="2.4"/>',
+    rotate: '<path d="M20 5v6h-6m6 0a8 8 0 1 0-2 7"/><circle cx="12" cy="12" r="2"/>',
+    linear: '<path d="M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5"/>',
+    trash: '<path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
+    play: '<path fill="currentColor" d="M6 4v16l13-8z"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor"/>',
+    box: '<path d="M6 3v8l6 4 6-4V3M6 8h12m-6 7v5m-5 1h10"/>',
+    close: '<path d="M5 5l14 14M19 5 5 19"/>'
+};
+function icon(name) {
+    return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+}
+document.querySelectorAll('[data-icon]').forEach(element => {
+    element.insertAdjacentHTML('afterbegin', icon(element.dataset.icon));
+    if (element.title && !element.textContent.trim()) element.setAttribute('aria-label', element.title);
+});
 
-    <script>
-        // Interactive robot kinematics simulator (single-file static app).
-        // Created by Vahid Tavakkoli for educational purposes.
+const settings = { convention: 'standard' };
+const ik = { running: false, iteration: 0, maxIterations: 500, target: [0.35, -0.17, 0.49] };
+const targetFields = ['x', 'y', 'z'].map($);
+const dhKeys = ['alpha_deg', 'a', 'd', 'theta_deg'];
+const jointViews = [];
+let dhParams = [];
+let transforms = [];
+let scene, renderer, camera, orbit, grid, frames, robot, marker, projection, base, ground, contact;
+let dirty = true;
 
-        // Three.js scene state.
-        let scene, camera, renderer, orbitControls, gui, jointControlsFolder;
-        let robotObjects = [];
-        let dhParams = [];
-        let jointControllers = [];
-        let T_base_orientation;
-        let ikTargetMarker;
+function joint(type, theta_deg, d, a, alpha_deg) {
+    return { type, theta_deg, d, a, alpha_deg };
+}
 
-        // Visual materials for links, joints, and the end-effector.
-        const linkMaterial = new THREE.MeshStandardMaterial({ color: 0x0077ff, metalness: 0.8, roughness: 0.3 });
-        const jointMaterial = new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.4, roughness: 0.4 });
-        const endEffectorMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000, metalness: 0.5, roughness: 0.4 });
-        const AXIS_SIZE = 0.15;
+function resetRobot() {
+    // The sample SCARA arm starts bent so the two links and tool slide are visible.
+    dhParams = [
+        joint('revolute', -15, 0.665, 0.25, 0),
+        joint('revolute', 60, 0, 0.25, 180),
+        joint('prismatic', 0, 0.14, 0, 0),
+        joint('revolute', 0, 0, 0, 0)
+    ];
+    $('convention').value = settings.convention = 'standard';
+    ik.target = [0.35, -0.17, 0.49];
+    targetFields.forEach((field, i) => field.value = ik.target[i].toFixed(2));
+    rebuildControls();
+    if (scene) {
+        marker.position.fromArray(ik.target);
+        $('view').value = 'Perspective';
+        fitView(true);
+    }
+}
 
-        // Global UI settings.
-        const settings = {
-            convention: 'standard',
-            addRevolute: () => addLink(0, 0, 0.25, 0, 'revolute'),
-            addPrismatic: () => addLink(0, 0.1, 0, 0, 'prismatic'),
-            removeLastLink: removeLastLink,
-            clearAllLinks: clearAllLinks
+function stopIK(message = '') {
+    ik.running = false;
+    $('stop').disabled = true;
+    $('move').disabled = !dhParams.length || !scene;
+    $('status').textContent = message;
+}
+
+function readNumber(field) {
+    const n = field.valueAsNumber;
+    if (!Number.isFinite(n)) return null;
+    return Math.max(field.min || -Infinity, Math.min(field.max || Infinity, n));
+}
+
+function numericEdit(field, getValue, setValue, digits) {
+    const restore = () => {
+        const value = getValue();
+        field.value = value.toFixed(digits);
+        field.title = String(value);
+    };
+    restore();
+    field.onfocus = () => { field.value = getValue(); field.select(); };
+    field.onkeydown = event => {
+        if (event.key === 'Escape') field.value = getValue();
+        if (event.key === 'Enter' || event.key === 'Escape') field.blur();
+    };
+    field.onchange = () => {
+        const value = readNumber(field);
+        if (value !== null && value !== getValue()) {
+            stopIK();
+            setValue(value);
+            updateRobot();
+        }
+        restore();
+    };
+    field.onblur = restore;
+}
+
+function rebuildControls() {
+    stopIK();
+    $('controls').replaceChildren();
+    $('rows').replaceChildren();
+    jointViews.length = 0;
+    $('count').textContent = dhParams.length + ' DOF';
+    $('clear').disabled = $('remove').disabled = !dhParams.length;
+    $('empty').hidden = !!dhParams.length;
+
+    dhParams.forEach((p, index) => {
+        const rotary = p.type === 'revolute';
+        const variable = rotary ? 'theta_deg' : 'd';
+        const digits = rotary ? 1 : 3;
+        const unit = rotary ? '°' : 'm';
+        const type = rotary ? 'Revolute' : 'Prismatic';
+        const number = index + (settings.convention === 'standard' ? 1 : 0);
+        const name = `q${number}`;
+        const label = `<div class="joint-name">${icon(rotary ? 'rotate' : 'linear')}${name}<span>${type}</span></div>`;
+        const control = document.createElement('div');
+        control.className = 'control';
+        control.innerHTML = `<div class="row">${label}
+            <label class="field"><input type="number" step="any" aria-label="${name} value in ${unit}">${unit}</label></div>
+            <input type="range" aria-label="${name} ${type}" step="${rotary ? 1 : .001}">`;
+        $('controls').append(control);
+        const [field, slider] = control.querySelectorAll('input');
+        numericEdit(field, () => p[variable], n => p[variable] = n, digits);
+        slider.oninput = () => {
+            stopIK();
+            p[variable] = slider.valueAsNumber;
+            updateRobot();
         };
-        const conventionOptions = { 'Standard DH': 'standard', 'Modified DH (Craig)': 'modified' };
 
-        // Inverse-kinematics state.
-        const ik = {
-            target: { x: 0.2, y: 0.3, z: -0.2 }, isRunning: false, iteration: 0,
-            maxIterations: 500, targetPositionVec: new THREE.Vector3(),
-            moveToTarget: () => { ik.targetPositionVec.set(ik.target.x, ik.target.y, -ik.target.z); ik.iteration = 0; ik.isRunning = true; },
-            stop: () => { ik.isRunning = false; }
-        };
-
-        function createTextSprite(message, opts) { const p = opts || {}; const ff = p.fontface || 'Arial'; const fs = p.fontsize || 18; const c = document.createElement('canvas'); const ctx = c.getContext('2d'); ctx.font = 'Bold ' + fs + 'px ' + ff; ctx.fillStyle = 'rgba(' + p.textColor.r + ',' + p.textColor.g + ',' + p.textColor.b + ', 1.0)'; ctx.fillText(message, 0, fs); const t = new THREE.Texture(c); t.needsUpdate = true; const m = new THREE.SpriteMaterial({ map: t }); const s = new THREE.Sprite(m); s.scale.set(0.1, 0.05, 1.0); return s; }
-        function createLabeledAxes(size) { const a = new THREE.Group(); const ah = new THREE.AxesHelper(size); a.add(ah); const xl = createTextSprite('X', { fontsize: 48, textColor: { r: 255, g: 0, b: 0, a: 1.0 } }); xl.position.set(size * 1.1, 0, 0); a.add(xl); const yl = createTextSprite('Y', { fontsize: 48, textColor: { r: 0, g: 255, b: 0, a: 1.0 } }); yl.position.set(0, size * 1.1, 0); a.add(yl); const zl = createTextSprite('Z', { fontsize: 48, textColor: { r: 0, g: 0, b: 255, a: 1.0 } }); zl.position.set(0, 0, size * 1.1); a.add(zl); return a; }
-        function createThickLabeledAxes(size, thickness) {
-            const axes = new THREE.Group();
-            const radius = thickness / 2;
-
-            const matX = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-            const matY = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
-            const matZ = new THREE.MeshBasicMaterial({ color: 0x0000ff });
-
-            const geom = new THREE.CylinderGeometry(radius, radius, size, 8);
-
-            const xAxis = new THREE.Mesh(geom, matX);
-            xAxis.rotation.z = -Math.PI / 2;
-            xAxis.position.x = size / 2;
-            axes.add(xAxis);
-
-            const yAxis = new THREE.Mesh(geom, matY);
-            yAxis.position.y = size / 2;
-            axes.add(yAxis);
-
-            const zAxis = new THREE.Mesh(geom, matZ);
-            zAxis.rotation.x = Math.PI / 2;
-            zAxis.position.z = size / 2;
-            axes.add(zAxis);
-
-            const xl = createTextSprite('X', { fontsize: 72, textColor: { r: 255, g: 0, b: 0, a: 1.0 } });
-            xl.position.set(size * 1.1, 0, 0);
-            axes.add(xl);
-
-            const yl = createTextSprite('Y', { fontsize: 72, textColor: { r: 0, g: 255, b: 0, a: 1.0 } });
-            yl.position.set(0, size * 1.1, 0);
-            axes.add(yl);
-
-            const zl = createTextSprite('Z', { fontsize: 72, textColor: { r: 0, g: 0, b: 255, a: 1.0 } });
-            zl.position.set(0, 0, size * 1.1);
-            axes.add(zl);
-
-            return axes;
-        }
-
-        function init() {
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xd0e0f0);
-            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.01, 1000);
-            camera.position.set(1.0, 1.2, 1.0);
-            const container = document.getElementById('container');
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            renderer.outputEncoding = THREE.sRGBEncoding;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            container.appendChild(renderer.domElement);
-
-            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
-            hemiLight.position.set(0, 20, 0);
-            scene.add(hemiLight);
-            const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
-            dirLight.position.set(3, 10, 5);
-            dirLight.castShadow = true;
-            dirLight.shadow.camera.top = 2; dirLight.shadow.camera.bottom = -2;
-            dirLight.shadow.camera.left = -2; dirLight.shadow.camera.right = 2;
-            dirLight.shadow.camera.near = 0.1; dirLight.shadow.camera.far = 40;
-            scene.add(dirLight);
-
-            orbitControls = new THREE.OrbitControls(camera, renderer.domElement); orbitControls.enableDamping = true; orbitControls.target.set(0, 0.3, 0);
-            const gridHelper = new THREE.GridHelper(10, 20, 0x888888, 0xcccccc);
-            gridHelper.receiveShadow = true;
-            scene.add(gridHelper);
-
-            const baseGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32);
-            const baseMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.1, roughness: 0.6 });
-            const robotBase = new THREE.Mesh(baseGeo, baseMat);
-            robotBase.position.y = 0.025;
-            robotBase.castShadow = true;
-            robotBase.receiveShadow = true;
-            scene.add(robotBase);
-
-            const worldFrameHelper = createThickLabeledAxes(0.5, 0.01);
-            worldFrameHelper.rotation.x = -Math.PI / 2;
-            scene.add(worldFrameHelper);
-            T_base_orientation = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-            const baseFrameHelper = createLabeledAxes(AXIS_SIZE * 1.5); baseFrameHelper.applyMatrix4(T_base_orientation); scene.add(baseFrameHelper); robotObjects.push(baseFrameHelper);
-
-            gui = new lil.GUI({ container: document.getElementById('gui-container'), autoPlace: false });
-            const settingsFolder = gui.addFolder('Settings & Actions');
-            settingsFolder.add(settings, 'convention', conventionOptions).name('DH Convention').onChange(onConventionChange);
-            settingsFolder.add(settings, 'addRevolute').name('Add Revolute Joint'); settingsFolder.add(settings, 'addPrismatic').name('Add Prismatic Joint');
-            settingsFolder.add(settings, 'removeLastLink').name('Remove Last Link'); settingsFolder.add(settings, 'clearAllLinks').name('Clear All Links');
-            settingsFolder.open();
-
-            jointControlsFolder = gui.addFolder('Joint Controls (q)'); jointControlsFolder.open();
-
-            const markerGeo = new THREE.SphereGeometry(0.04, 16, 16); const markerMat = new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.7 });
-            ikTargetMarker = new THREE.Mesh(markerGeo, markerMat); scene.add(ikTargetMarker);
-
-            const ikFolder = gui.addFolder('Inverse Kinematics');
-            ikFolder.add(ik.target, 'x', -2, 2, 0.01).name('Target X').onChange(updateIKMarkerPosition);
-            ikFolder.add(ik.target, 'z', -2, 2, 0.01).name('Target Y').onChange(updateIKMarkerPosition);
-            ikFolder.add(ik.target, 'y', 0, 2, 0.01).name('Target Z').onChange(updateIKMarkerPosition);
-            ikFolder.add(ik, 'moveToTarget').name('Go to Target'); ikFolder.add(ik, 'stop').name('Stop');
-            ikFolder.open();
-
-            // Default example robot.
-            addLink(0, 0.665, 0.250, 0, 'revolute'); addLink(0, 0.0, 0.250, 180, 'revolute');
-            addLink(0, 0.0, 0.0, 0, 'prismatic'); addLink(0, 0.0, 0.0, 0, 'revolute');
-
-            updateIKMarkerPosition();
-            window.addEventListener('resize', onWindowResize, false);
-            updateRobotVisualization();
-            animate();
-        }
-
-        function updateIKMarkerPosition() { if (ikTargetMarker) { ikTargetMarker.position.set(ik.target.x, ik.target.y, -ik.target.z); } }
-
-        function onConventionChange() {
-            document.getElementById('active-convention').textContent = getKeyByValue(conventionOptions, settings.convention);
-            const currentQ = dhParams.map(p => p.type === 'revolute' ? p.theta_deg : p.d);
-            jointControllers.forEach(c => c.destroy()); jointControllers = [];
-            const startIndex = settings.convention === 'standard' ? 1 : 0;
-            dhParams.forEach((params, i) => {
-                let controller;
-                if (params.type === 'revolute') {
-                    controller = jointControlsFolder.add(params, 'theta_deg', -180, 180, 1).name(`q${i + startIndex} (θ)`).onChange(updateRobotVisualization);
-                    params.theta_deg = currentQ[i];
-                } else {
-                    controller = jointControlsFolder.add(params, 'd', -0.2, 0.2, 0.001).name(`q${i + startIndex} (d)`).onChange(updateRobotVisualization);
-                    params.d = currentQ[i];
-                }
-                jointControllers.push(controller);
-            });
-            updateRobotVisualization();
-        }
-
-        function makeCellEditable(cell) { if (cell.querySelector('input')) return; const v = cell.textContent; const r = parseInt(cell.dataset.row); const k = cell.dataset.param; cell.innerHTML = `<input type="number" value="${v}" step="0.01"/>`; const i = cell.querySelector('input'); i.focus(); i.select(); const save = () => { const n = parseFloat(i.value); if (!isNaN(n)) { dhParams[r][k] = n; } updateRobotVisualization(); }; i.addEventListener('blur', save); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { i.blur(); } else if (e.key === 'Escape') { updateDHTable(); } }); }
-
-        function updateDHTable() {
-            const tableBody = document.getElementById('dh-table-body'); tableBody.innerHTML = '';
-            const startIndex = settings.convention === 'standard' ? 1 : 0;
-            dhParams.forEach((p, i) => {
-                const r = tableBody.insertRow(); r.insertCell().textContent = i + startIndex;
-                const ac = r.insertCell(); ac.textContent = p.alpha_deg.toFixed(1); ac.className = 'editable'; ac.dataset.row = i; ac.dataset.param = 'alpha_deg';
-                const aCell = r.insertCell(); aCell.textContent = p.a.toFixed(3); aCell.className = 'editable'; aCell.dataset.row = i; aCell.dataset.param = 'a';
-                const dc = r.insertCell(); const tc = r.insertCell();
-                if (p.type === 'prismatic') { dc.innerHTML = `${p.d.toFixed(3)}<span class="q-label">(q${i + startIndex})</span>`; dc.className = 'variable-param'; tc.textContent = p.theta_deg.toFixed(1); tc.className = 'editable'; tc.dataset.row = i; tc.dataset.param = 'theta_deg'; } else { dc.textContent = p.d.toFixed(3); dc.className = 'editable'; dc.dataset.row = i; dc.dataset.param = 'd'; tc.innerHTML = `${p.theta_deg.toFixed(1)}<span class="q-label">(q${i + startIndex})</span>`; tc.className = 'variable-param'; }
-                r.querySelectorAll('.editable').forEach(c => { c.addEventListener('click', () => makeCellEditable(c)); });
-            });
-        }
-
-        function addLink(theta_init_deg, d_init, a_init, alpha_init_deg, jointType) { const i = dhParams.length; const p = { theta_deg: theta_init_deg, d: d_init, a: a_init, alpha_deg: alpha_init_deg, type: jointType }; dhParams.push(p); const s = settings.convention === 'standard' ? 1 : 0; let c; if (jointType === 'revolute') { c = jointControlsFolder.add(p, 'theta_deg', -180, 180, 1).name(`q${i + s} (θ)`).onChange(updateRobotVisualization); } else { c = jointControlsFolder.add(p, 'd', -0.2, 0.2, 0.001).name(`q${i + s} (d)`).onChange(updateRobotVisualization); } jointControllers.push(c); updateRobotVisualization(); }
-        function removeLastLink() { if (dhParams.length > 0) { dhParams.pop(); jointControllers.pop().destroy(); updateRobotVisualization(); } }
-        function clearAllLinks() { dhParams = []; jointControllers.forEach(c => c.destroy()); jointControllers = []; updateRobotVisualization(); }
-
-        function solveIKStep() {
-            if (dhParams.length === 0) return;
-            if (ik.iteration++ > ik.maxIterations) { console.warn('IK stopped: Max iterations reached.'); ik.isRunning = false; return; }
-            const alpha = 0.5; const tolerance = 0.005;
-            let transforms = [T_base_orientation.clone()]; let currentTransform = T_base_orientation.clone();
-            for (let p of dhParams) { const T_link = createDHMatrix(THREE.MathUtils.degToRad(p.theta_deg), p.d, p.a, THREE.MathUtils.degToRad(p.alpha_deg)); currentTransform = new THREE.Matrix4().multiplyMatrices(currentTransform, T_link); transforms.push(currentTransform); }
-            const endEffectorPosition = new THREE.Vector3().setFromMatrixPosition(currentTransform);
-            const error = new THREE.Vector3().subVectors(ik.targetPositionVec, endEffectorPosition);
-            if (error.length() < tolerance) { console.log(`IK converged in ${ik.iteration} iterations.`); ik.isRunning = false; return; }
-            const jacobian = [];
-            for (let i = 0; i < dhParams.length; i++) {
-                const jointFrameTransform = (settings.convention === 'standard') ? transforms[i] : transforms[i + 1];
-                const p_joint = new THREE.Vector3().setFromMatrixPosition(jointFrameTransform);
-                const z_joint = new THREE.Vector3().setFromMatrixColumn(jointFrameTransform, 2).normalize();
-                let jacobian_col; if (dhParams[i].type === 'revolute') { jacobian_col = new THREE.Vector3().crossVectors(z_joint, new THREE.Vector3().subVectors(endEffectorPosition, p_joint)); } else { jacobian_col = z_joint; } jacobian.push(jacobian_col);
+        const row = $('rows').insertRow();
+        row.insertCell().innerHTML = label;
+        let output;
+        for (const key of dhKeys) {
+            const cell = row.insertCell();
+            const parameter = { alpha_deg: 'alpha', a: 'a', d: 'd', theta_deg: 'theta' }[key];
+            if (key === variable) {
+                output = document.createElement('span');
+                output.className = 'variable';
+                output.title = 'Controlled by ' + name;
+                cell.append(output);
+            } else {
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.step = 'any';
+                input.setAttribute('aria-label', name + ' ' + parameter);
+                numericEdit(input, () => p[key], n => p[key] = n, key.endsWith('deg') ? 1 : 3);
+                cell.append(input);
             }
-            let delta_q = jacobian.map(j_col => alpha * j_col.dot(error));
-            dhParams.forEach((p, i) => { if (p.type === 'revolute') { p.theta_deg += THREE.MathUtils.radToDeg(delta_q[i]); } else { p.d += delta_q[i]; } });
-            jointControllers.forEach(c => c.updateDisplay());
-            updateRobotVisualization();
         }
+        jointViews.push({ field, slider, output, variable, digits, unit, span: rotary ? 180 : .2 });
+    });
+    updateRobot();
+}
 
-        function updateRobotVisualization() {
-            clearRobotObjects();
-            let currentTransform = T_base_orientation.clone(); let prevOrigin = new THREE.Vector3().setFromMatrixPosition(currentTransform);
-            for (let p of dhParams) { const T_link = createDHMatrix(THREE.MathUtils.degToRad(p.theta_deg), p.d, p.a, THREE.MathUtils.degToRad(p.alpha_deg)); const nextT = new THREE.Matrix4().multiplyMatrices(currentTransform, T_link); const frame = createLabeledAxes(AXIS_SIZE); frame.applyMatrix4(nextT); scene.add(frame); robotObjects.push(frame); const currentO = new THREE.Vector3().setFromMatrixPosition(nextT); const linkV = new THREE.Vector3().subVectors(currentO, prevOrigin); const len = linkV.length(); if (len > 0.001) { const linkC = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 16), linkMaterial); linkC.position.copy(prevOrigin).add(linkV.clone().multiplyScalar(0.5)); linkC.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), linkV.clone().normalize()); linkC.castShadow = true; linkC.receiveShadow = true; scene.add(linkC); robotObjects.push(linkC); } const jointS = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), jointMaterial); jointS.position.copy(currentO); jointS.castShadow = true; jointS.receiveShadow = true; scene.add(jointS); robotObjects.push(jointS); currentTransform.copy(nextT); prevOrigin.copy(currentO); }
-            const ee = createEndEffector(); ee.applyMatrix4(currentTransform); scene.add(ee); robotObjects.push(ee); const eeP = new THREE.Vector3(); const eeQ = new THREE.Quaternion(); currentTransform.decompose(eeP, eeQ, new THREE.Vector3()); const eeE = new THREE.Euler().setFromQuaternion(eeQ, 'ZYX');
-            document.getElementById('ee-pos').textContent = `${eeP.x.toFixed(3)}, ${eeP.y.toFixed(3)}, ${eeP.z.toFixed(3)}`; document.getElementById('ee-rot').textContent = `${THREE.MathUtils.radToDeg(eeE.x).toFixed(1)}°, ${THREE.MathUtils.radToDeg(eeE.y).toFixed(1)}°, ${THREE.MathUtils.radToDeg(eeE.z).toFixed(1)}°`;
-            updateDHTable();
+function syncControls() {
+    jointViews.forEach(({ field, slider, output, variable, digits, unit, span }, index) => {
+        const value = dhParams[index][variable];
+        const formatted = value.toFixed(digits);
+        output.textContent = formatted;
+        if (document.activeElement !== field) {
+            field.value = formatted;
+            field.title = String(value);
         }
+        // The solver can move past the normal manual range.
+        if (document.activeElement !== slider || value < +slider.min || value > +slider.max) {
+            const extent = Math.max(1, Math.ceil(Math.abs(value) / span)) * span;
+            slider.min = -extent;
+            slider.max = extent;
+        }
+        slider.value = value;
+        slider.setAttribute('aria-valuetext', formatted + unit);
+        slider.style.setProperty('--fill', (50 + 50 * value / +slider.max) + '%');
+    });
+}
 
-        function animate() { requestAnimationFrame(animate); if (ik.isRunning) { solveIKStep(); } orbitControls.update(); renderer.render(scene, camera); }
-        function onWindowResize() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
-        function getKeyByValue(o, v) { return Object.keys(o).find(k => o[k] === v); }
-        function createEndEffector() { const g = new THREE.Group(); const pM = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.04), endEffectorMaterial); pM.position.y = 0.04; const f1M = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.07, 0.02), endEffectorMaterial); f1M.position.set(0.0275, 0.08, 0); const f2M = f1M.clone(); f2M.position.x = -0.0275; g.add(pM, f1M, f2M); g.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return g; }
-        function createDHMatrix(t, d, a, alpha) { const T = new THREE.Matrix4(); const cT = Math.cos(t), sT = Math.sin(t), cA = Math.cos(alpha), sA = Math.sin(alpha); if (settings.convention === 'standard') { T.set(cT, -sT * cA, sT * sA, a * cT, sT, cT * cA, -cT * sA, a * sT, 0, sA, cA, d, 0, 0, 0, 1); } else { T.set(cT, -sT, 0, a, sT * cA, cT * cA, -sA, -sA * d, sT * sA, cT * sA, cA, cA * d, 0, 0, 0, 1); } return T; }
-        function clearRobotObjects() { robotObjects.forEach(o => { scene.remove(o); if (o.traverse) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); }); } }); robotObjects = []; }
+function confirmAction(title, description, action, callback) {
+    const dialog = $('confirm');
+    $('question').textContent = title;
+    $('description').textContent = description;
+    $('accept').textContent = action;
+    $('accept').className = action === 'Clear all' ? 'danger' : 'primary';
+    dialog.returnValue = '';
+    dialog.onclose = () => { if (dialog.returnValue === 'ok') callback(); };
+    dialog.showModal();
+}
 
-        init();
-    </script>
+function showChoices(open) {
+    $('choices').hidden = !open;
+    $('add').setAttribute('aria-expanded', open);
+}
+$('guide').onclick = () => $('help').showModal();
+$('reset').onclick = () => confirmAction('Reset robot?', 'Replace the current chain and target with the example robot.', 'Reset robot', resetRobot);
+$('clear').onclick = () => confirmAction('Clear all joints?', 'This removes the entire chain. You can load the example again with Reset robot.', 'Clear all', () => {
+    dhParams = [];
+    rebuildControls();
+});
+$('remove').onclick = () => { dhParams.pop(); rebuildControls(); };
+$('add').onclick = () => showChoices($('choices').hidden);
+document.addEventListener('click', event => { if (!event.target.closest('.menu')) showChoices(false); });
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (!$('choices').hidden) {
+        showChoices(false);
+        $('add').focus();
+    } else if ($('viewport').classList.contains('expanded')) toggleExpanded();
+});
+for (const type of ['revolute', 'prismatic']) {
+    $(type).onclick = () => {
+        dhParams.push(type === 'revolute' ? joint(type, 0, 0, .25, 0) : joint(type, 0, .1, 0, 0));
+        showChoices(false);
+        rebuildControls();
+        $('add').focus();
+        if (scene) fitView();
+    };
+}
+$('convention').onchange = event => {
+    settings.convention = event.target.value;
+    rebuildControls();
+    if (scene) fitView();
+};
+targetFields.forEach((field, i) => {
+    numericEdit(field, () => ik.target[i], n => ik.target[i] = n, 2);
+    let previous;
+    field.addEventListener('focus', () => previous = ik.target[i]);
+    field.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            ik.target[i] = previous;
+            if (scene) marker.position.fromArray(ik.target);
+            dirty = true;
+        }
+    }, true);
+    field.oninput = () => {
+        const value = readNumber(field);
+        if (value === null) return;
+        stopIK();
+        ik.target[i] = value;
+        if (scene) marker.position.fromArray(ik.target);
+        dirty = true;
+    };
+});
+$('stop').onclick = () => stopIK('Stopped.');
+$('move').onclick = () => {
+    ik.iteration = 0;
+    ik.running = true;
+    $('stop').disabled = false;
+    $('move').disabled = true;
+    $('status').textContent = 'Solving…';
+};
+
+// All kinematics use the robot's Z-up coordinate system. Rotate only the scene root for Three.js.
+function createDHMatrix(t, d, a, alpha) {
+    const T = new THREE.Matrix4();
+    const cT = Math.cos(t), sT = Math.sin(t), cA = Math.cos(alpha), sA = Math.sin(alpha);
+    if (settings.convention === 'standard') {
+        T.set(cT, -sT*cA, sT*sA, a*cT,
+              sT, cT*cA, -cT*sA, a*sT,
+              0, sA, cA, d,
+              0, 0, 0, 1);
+    } else {
+        T.set(cT, -sT, 0, a,
+              sT*cA, cT*cA, -sA, -sA*d,
+              sT*sA, cT*sA, cA, cA*d,
+              0, 0, 0, 1);
+    }
+    return T;
+}
+
+function origin(matrix) {
+    return new THREE.Vector3().setFromMatrixPosition(matrix);
+}
+
+function solveIKStep() {
+    const end = origin(transforms[dhParams.length]);
+    const error = new THREE.Vector3().fromArray(ik.target).sub(end);
+    if (error.length() < .005) return stopIK('Target reached within 5 mm.');
+    if (ik.iteration >= ik.maxIterations) return stopIK('Target not reached. Try another position or starting pose.');
+    ik.iteration++;
+    // Jacobian transpose update, using the active joint axis in the selected convention.
+    dhParams.forEach((p, i) => {
+        const frame = transforms[settings.convention === 'standard' ? i : i + 1];
+        const axis = new THREE.Vector3().setFromMatrixColumn(frame, 2).normalize();
+        if (p.type === 'revolute') {
+            const column = axis.cross(end.clone().sub(origin(frame)));
+            p.theta_deg += THREE.MathUtils.radToDeg(.5 * column.dot(error));
+        } else {
+            p.d += .5 * axis.dot(error);
+        }
+    });
+    computeTransforms();
+}
+
+function displayPose(id, labels, values, digits) {
+    $(id).innerHTML = labels.map((label, i) => {
+        const number = values[i].toFixed(digits).replace(/^-0\.0+$/, value => value.slice(1));
+        return `<span><b class="${label.toLowerCase()}">${label}</b>${number}</span>`;
+    }).join('');
+}
+
+function computeTransforms() {
+    transforms = [new THREE.Matrix4()];
+    let current = transforms[0];
+    for (const p of dhParams) {
+        const link = createDHMatrix(THREE.MathUtils.degToRad(p.theta_deg), p.d, p.a, THREE.MathUtils.degToRad(p.alpha_deg));
+        current = current.clone().multiply(link);
+        transforms.push(current);
+    }
+}
+
+function updateRobot() {
+    syncControls();
+    if (!window.THREE) return;
+    computeTransforms();
+    renderPose();
+}
+
+function renderPose() {
+    const current = transforms[dhParams.length];
+    const euler = new THREE.Euler().setFromRotationMatrix(current, 'ZYX');
+    displayPose('position', ['X','Y','Z'], origin(current).toArray(), 3);
+    displayPose('angles', ['R','P','Y'], [euler.x, euler.y, euler.z].map(THREE.MathUtils.radToDeg), 1);
+    if (scene) drawRobot();
+}
+
+// Reuse meshes and geometries while dragging a slider or running the solver.
+const geometry = {};
+const paint = {};
+let partIndex = 0;
+function makeParts() {
+    geometry.box = new THREE.BoxGeometry();
+    for (const sides of [6, 48]) {
+        const cylinder = new THREE.CylinderGeometry(1, 1, 1, sides);
+        geometry[sides] = cylinder.rotateX(Math.PI / 2);
+    }
+    geometry.ring = new THREE.TorusGeometry(1, .028, 8, 48);
+    for (const [name, hex, metal, roughness] of [
+        ['orange', 0xff7217, .07, .54], ['dark', 0x303d50, .26, .47],
+        ['rubber', 0x101822, .1, .56], ['steel', 0xa2afbf, .52, .26],
+        ['silver', 0xd4dfeb, .44, .23], ['groove', 0xb74509, .18, .4]
+    ]) {
+        paint[name] = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(hex).convertSRGBToLinear(), metalness: metal, roughness
+        });
+    }
+}
+function part(parent, shape, color, x, y, z, width, depth, height) {
+    let mesh = parent.children[partIndex++];
+    if (!mesh) {
+        mesh = new THREE.Mesh(geometry[shape], paint[color]);
+        mesh.castShadow = mesh.receiveShadow = true;
+        parent.add(mesh);
+    }
+    mesh.geometry = geometry[shape];
+    mesh.material = paint[color];
+    mesh.position.set(x, y, z);
+    mesh.scale.set(width, depth, height);
+    mesh.rotation.set(0, 0, 0);
+    mesh.visible = true;
+    return mesh;
+}
+function drum(parent, color, radius, height, z, x = 0, y = 0) {
+    return part(parent, 48, color, x, y, z, radius, radius, height);
+}
+function bolts(parent, radius, height, size, count) {
+    for (let i = 0; i < count; i++) {
+        const angle = 2 * Math.PI * (i + .5) / count;
+        const x = radius * Math.cos(angle), y = radius * Math.sin(angle);
+        drum(parent, 'rubber', size * 1.35, .002, height, x, y);
+        part(parent, 6, 'steel', x, y, height + .002, size, size, .004);
+    }
+}
+function housing(parent, length, radius, z, color, thickness) {
+    const mid = length / 2;
+    part(parent, 'box', color, mid, 0, z, Math.abs(length), radius * 2, thickness);
+    drum(parent, color, radius, thickness, z);
+    drum(parent, color, radius, thickness, z, length);
+}
+
+function buildBase(root) {
+    partIndex = 0;
+    base = new THREE.Group();
+    root.add(base);
+    drum(base, 'rubber', .168, .015, .007);
+    drum(base, 'dark', .166, .028, .028);
+    drum(base, 'steel', .16, .006, .045);
+    drum(base, 'dark', .158, .009, .052);
+    bolts(base, .136, .057, .008, 8);
+    drum(base, 'rubber', .109, .016, .064);
+    drum(base, 'orange', .102, .056, .099);
+    drum(base, 'groove', .1, .005, .128);
+    drum(base, 'orange', .094, .018, .139);
+    drum(base, 'dark', .083, .014, .155);
+    drum(base, 'steel', .078, .006, .165);
+}
+
+function buildSlide(parent, length, column) {
+    const sign = Math.sign(length);
+    const radius = column ? .074 : .025;
+    drum(parent, column ? 'orange' : 'silver', radius, Math.abs(length), length / 2);
+    if (column) {
+        const h = Math.abs(length);
+        drum(parent, 'dark', .075, .047, length - sign * .112);
+        drum(parent, 'steel', .076, .012, length - sign * .098);
+        drum(parent, 'rubber', .076, .012, length - sign * .088);
+        if (h > .4) {
+            // Access panel, cover and vents on the upright.
+            part(parent, 'box', 'groove', 0, -.07, length * .53, .066, .01, h * .46);
+            part(parent, 'box', 'orange', 0, -.074, length * .53, .061, .01, h * .45);
+            for (let i = 0; i < 5; i++) {
+                part(parent, 'box', 'dark', 0, -.079, length * .4 + i * .013, .04, .003, .005);
+            }
+            for (const x of [-.023, .023]) {
+                for (const z of [.32, .74]) {
+                    part(parent, 6, 'dark', x, -.08, length * z, .0035, .0035, .003).rotation.x = Math.PI / 2;
+                }
+            }
+        }
+    } else {
+        drum(parent, 'rubber', .041, .048, sign * .015);
+        drum(parent, 'steel', .035, .012, sign * .045);
+    }
+}
+
+function buildArm(parent, length, i) {
+    const radius = i ? .058 : .077;
+    const thickness = i ? .071 : .087;
+    // Stagger the link covers at the elbow. Frame origins stay on the DH centreline.
+    const z = i ? .063 : -.038;
+    housing(parent, length, radius * .96, z - thickness / 2, 'dark', .012);
+    housing(parent, length, radius, z, 'orange', thickness);
+    housing(parent, length, radius * .94, z + thickness / 2, 'orange', .009);
+    const cap = z + thickness / 2 + .006;
+    drum(parent, 'rubber', radius * .85, .016, cap);
+    drum(parent, 'dark', radius * .78, .019, cap + .006);
+    drum(parent, 'steel', radius * .52, .006, cap + .017);
+    drum(parent, 'dark', radius * .39, .008, cap + .021);
+    bolts(parent, radius * .65, cap + .016, .0035, 6);
+    drum(parent, 'dark', radius * .88, .019, cap, length);
+    drum(parent, 'steel', radius * .68, .01, cap + .011, length);
+    drum(parent, 'rubber', radius * .49, .006, cap + .018, length);
+    if (Math.abs(length) > .16) {
+        for (const side of [-1, 1]) {
+            part(parent, 'box', 'dark', length * .5, radius * side, z, .078, .002, .023);
+            for (let j = -1; j <= 1; j++) {
+                part(parent, 'box', 'silver', length * .5 + j * .015, radius * side * 1.02, z, .008, .002, .014).rotation.y = .3;
+            }
+        }
+    }
+}
+
+function buildTool(parent) {
+    drum(parent, 'rubber', .039, .026, 0);
+    drum(parent, 'silver', .041, .01, .014);
+    drum(parent, 'orange', .04, .021, .03);
+    part(parent, 'box', 'dark', 0, 0, .055, .097, .058, .033);
+    for (const side of [-1, 1]) {
+        part(parent, 'box', 'steel', .033 * side, 0, .087, .021, .036, .037);
+        part(parent, 'box', 'dark', .031 * side, 0, .118, .017, .031, .045);
+        part(parent, 'box', 'rubber', .022 * side, 0, .13, .006, .029, .023);
+    }
+}
+
+function makeFrame() {
+    const axes = new THREE.AxesHelper(.155);
+    axes.material.depthTest = false;
+    axes.material.transparent = true;
+    axes.renderOrder = 2;
+    const colors = ['#d82439', '#087b4e', '#2168cf'];
+    ['X', 'Y', 'Z'].forEach((label, index) => {
+        if (!paint[label]) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = colors[index];
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 8;
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 48px Arial';
+            ctx.strokeText(label, 32, 49);
+            ctx.fillText(label, 32, 49);
+            const map = new THREE.CanvasTexture(canvas);
+            map.encoding = THREE.sRGBEncoding;
+            paint[label] = new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false });
+        }
+        const sprite = new THREE.Sprite(paint[label]);
+        sprite.scale.setScalar(.039);
+        sprite.position.setComponent(index, .172);
+        sprite.renderOrder = 3;
+        axes.add(sprite);
+    });
+    return axes;
+}
+
+function drawRobot() {
+    // When the first link lies on the XY plane, mount the pedestal underneath it.
+    const first = dhParams[0];
+    const lowMount = first && first.a && (settings.convention === 'modified' || first.d < .25);
+    base.scale.z = lowMount ? .55 : 1;
+    base.position.z = lowMount ? -.175 : 0;
+    ground.position.z = base.position.z - .002;
+    contact.position.z = base.position.z;
+    let groupIndex = 0;
+    function group(transform) {
+        let group = robot.children[groupIndex++];
+        if (!group) {
+            group = new THREE.Group();
+            robot.add(group);
+        }
+        transform.decompose(group.position, group.quaternion, group.scale);
+        group.visible = true;
+        partIndex = 0;
+        return group;
+    }
+    function finish(parent) {
+        for (let i = partIndex; i < parent.children.length; i++) parent.children[i].visible = false;
+    }
+    dhParams.forEach((p, i) => {
+        // Split each link into the two physical offsets in the order specified by DH.
+        const standard = settings.convention === 'standard';
+        const start = transforms[i];
+        const alongZ = standard ? start : start.clone()
+            .multiply(new THREE.Matrix4().makeTranslation(p.a, 0, 0))
+            .multiply(new THREE.Matrix4().makeRotationX(THREE.MathUtils.degToRad(p.alpha_deg)));
+        const alongX = standard ? start.clone()
+            .multiply(new THREE.Matrix4().makeTranslation(0, 0, p.d))
+            .multiply(new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(p.theta_deg))) : start;
+        if (p.d) {
+            const slide = group(alongZ);
+            buildSlide(slide, p.d, i === 0 && Math.abs(p.d) > .25);
+            finish(slide);
+        }
+        if (p.a) {
+            const arm = group(alongX);
+            buildArm(arm, p.a, i);
+            finish(arm);
+        }
+        if (!p.a && !p.d && i < dhParams.length - 1) {
+            const hub = group(alongZ);
+            drum(hub, 'dark', .04, .045, 0);
+            finish(hub);
+        }
+    });
+    if (dhParams.length) {
+        const tool = group(transforms[dhParams.length]);
+        buildTool(tool);
+        finish(tool);
+    }
+    for (let i = groupIndex; i < robot.children.length; i++) robot.children[i].visible = false;
+    transforms.forEach((t, i) => {
+        if (!frames.children[i]) frames.add(makeFrame());
+        const frame = frames.children[i];
+        frame.visible = true;
+        t.decompose(frame.position, frame.quaternion, frame.scale);
+    });
+    for (let i = transforms.length; i < frames.children.length; i++) frames.children[i].visible = false;
+    dirty = true;
+}
+
+function buildTarget(root) {
+    marker = new THREE.Group();
+    root.add(marker);
+    const violet = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x824ae8).convertSRGBToLinear() });
+    marker.add(new THREE.Mesh(new THREE.SphereGeometry(.012, 20, 16), violet));
+    const ring = new THREE.Mesh(geometry.ring, violet);
+    ring.scale.setScalar(.032);
+    marker.add(ring);
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(.032, 36),
+        new THREE.MeshBasicMaterial({ color: violet.color, transparent: true, opacity: .14 }));
+    marker.add(halo);
+
+    projection = new THREE.Group();
+    root.add(projection);
+    const path = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
+    const line = new THREE.Line(path, new THREE.LineDashedMaterial({
+        color: violet.color, transparent: true, opacity: .6, dashSize: .022, gapSize: .018
+    }));
+    line.computeLineDistances();
+    const foot = new THREE.Mesh(geometry.ring, violet);
+    foot.scale.setScalar(.024);
+    projection.add(line, foot);
+}
+
+function initScene() {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    $('scene').replaceChildren(renderer.domElement);
+    camera = new THREE.PerspectiveCamera(34, 1, .005, 500);
+    orbit = new THREE.OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = .15;
+    orbit.minDistance = .12;
+    orbit.maxDistance = 60;
+    orbit.addEventListener('change', () => {
+        dirty = true;
+        const direction = camera.position.clone().sub(orbit.target).normalize();
+        const aligned = { Top: direction.y, Front: direction.z, Side: direction.x };
+        if (aligned[$('view').value] < .99999) $('view').value = 'Perspective';
+    });
+    scene = new THREE.Scene();
+    const root = new THREE.Group();
+    root.rotation.x = -Math.PI / 2;
+    scene.add(root);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xa2b0c5, .62));
+    const fill = new THREE.DirectionalLight(0xfff9f4, .44);
+    fill.position.set(3, .2, 1);
+    scene.add(fill);
+    const light = new THREE.DirectionalLight(0xfff6ea, .91);
+    light.position.set(-3, 5, 2);
+    light.castShadow = true;
+    Object.assign(light.shadow.camera, { left: -1.6, right: 1.6, bottom: -1.6, top: 1.6, near: .1, far: 12 });
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.bias = -.0005;
+    light.shadow.normalBias = .002;
+    light.shadow.radius = 3;
+    scene.add(light);
+    const rim = new THREE.DirectionalLight(0xe1ecff, .54);
+    rim.position.set(1, 2, -3);
+    scene.add(rim);
+    // A repeating texture keeps the 10 cm grid legible at grazing angles.
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 512;
+    const pen = tile.getContext('2d');
+    for (let i = 0; i <= 5; i++) {
+        pen.strokeStyle = i % 5 ? '#91a5bd' : '#6883a4';
+        pen.lineWidth = i % 5 ? 1.7 : 2.3;
+        const offset = i * tile.width / 5;
+        pen.beginPath();
+        pen.moveTo(offset, 0);
+        pen.lineTo(offset, tile.height);
+        pen.moveTo(0, offset);
+        pen.lineTo(tile.width, offset);
+        pen.stroke();
+    }
+    const texture = new THREE.CanvasTexture(tile);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(40, 40);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.encoding = THREE.sRGBEncoding;
+    grid = new THREE.Mesh(new THREE.PlaneGeometry(20, 20),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: .23, depthWrite: false, side: THREE.DoubleSide }));
+    root.add(grid);
+    ground = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.ShadowMaterial({opacity: .095, depthWrite: false}));
+    ground.receiveShadow = true;
+    ground.position.z = -.002;
+    root.add(ground);
+    // A soft contact shadow anchors the base even in a straight-down view.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const shadow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    shadow.addColorStop(0, '#14243888');
+    shadow.addColorStop(.58, '#14243844');
+    shadow.addColorStop(1, '#14243800');
+    ctx.fillStyle = shadow;
+    ctx.fillRect(0, 0, 128, 128);
+    contact = new THREE.Mesh(new THREE.PlaneGeometry(.53, .53),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+    root.add(contact);
+    makeParts();
+    buildBase(root);
+    frames = new THREE.Group();
+    frames.visible = false;
+    robot = new THREE.Group();
+    root.add(robot, frames);
+    buildTarget(root);
+    resize();
+    new ResizeObserver(resize).observe($('viewport'));
+}
+
+function drawGizmo() {
+    const context = $('gizmo').getContext('2d');
+    const inverse = camera.quaternion.clone().invert();
+    const axes = [
+        ['X', '#df4354', new THREE.Vector3(1, 0, 0)],
+        ['Y', '#19a676', new THREE.Vector3(0, 0, -1)],
+        ['Z', '#3978e6', new THREE.Vector3(0, 1, 0)]
+    ];
+    axes.forEach(([, , v]) => v.applyQuaternion(inverse));
+    axes.sort((a, b) => a[2].z - b[2].z);
+    context.clearRect(0, 0, 240, 240);
+    context.lineWidth = 6;
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    for (const [label, color, v] of axes) {
+        const x = 120 + v.x * 90, y = 120 - v.y * 90;
+        context.strokeStyle = context.fillStyle = color;
+        context.beginPath();
+        context.moveTo(120, 120);
+        context.lineTo(x, y);
+        context.stroke();
+        context.beginPath();
+        context.arc(x, y, 21, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = 'white';
+        context.fillText(label, x, y + 2);
+    }
+}
+
+function resize() {
+    const { clientWidth: width, clientHeight: height } = $('viewport');
+    const wasNarrow = camera.aspect < 1.25;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+    if (transforms.length && wasNarrow !== (camera.aspect < 1.25)) fitView();
+    dirty = true;
+}
+
+function fitView(preset = false) {
+    const directions = { Perspective: [.52, 1.3, 1.6], Top: [0, 1, .0001], Front: [0, 0, 1], Side: [1, 0, 0] };
+    const direction = preset ? new THREE.Vector3(...directions[$('view').value]) : camera.position.clone().sub(orbit.target);
+    const bounds = new THREE.Box3();
+    robot.updateWorldMatrix(true, true);
+    robot.traverseVisible(mesh => {
+        if (!mesh.geometry) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        bounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+    });
+    bounds.expandByPoint(new THREE.Vector3(-.17, base.position.z, -.17));
+    bounds.expandByPoint(new THREE.Vector3(.17, .17, .17));
+    const size = bounds.getSize(new THREE.Vector3());
+    const vertical = Math.max(size.y, Math.hypot(size.x, size.z) * .85);
+    const horizontal = Math.hypot(size.x, size.z);
+    const distance = Math.max(.45, vertical * 1.13, size.x, size.z, horizontal / camera.aspect)
+        * (camera.aspect < 1.25 ? 2.32 : 1.99);
+    bounds.getCenter(orbit.target);
+    if (camera.aspect < 1.25) orbit.target.y += size.y * .075;
+    camera.position.copy(orbit.target).addScaledVector(direction.normalize(), distance);
+    orbit.update();
+    dirty = true;
+}
+
+function toggleExpanded() {
+    const expanded = $('viewport').classList.toggle('expanded');
+    const button = $('expand');
+    button.setAttribute('aria-pressed', expanded);
+    button.innerHTML = icon(expanded ? 'shrink' : 'expand');
+    button.title = expanded ? 'Exit expanded view' : 'Expand viewport';
+    button.setAttribute('aria-label', button.title);
+    $('panel').inert = $('dh').inert = document.querySelector('header').inert = expanded;
+    document.body.style.overflow = expanded ? 'hidden' : '';
+}
+
+$('view').onchange = () => fitView(true);
+$('fit').onclick = () => fitView();
+$('expand').onclick = toggleExpanded;
+for (const id of ['in', 'out']) {
+    $(id).onclick = () => {
+        camera.position.sub(orbit.target).multiplyScalar(id === 'in' ? .8 : 1.25).add(orbit.target);
+        orbit.update();
+    };
+}
+for (const id of ['grid', 'frames']) {
+    $(id).onclick = () => {
+        const object = id === 'grid' ? grid : frames;
+        object.visible = !object.visible;
+        $(id).setAttribute('aria-pressed', object.visible);
+        dirty = true;
+    };
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    if (ik.running) {
+        // Batch small Jacobian steps without redrawing the entire arm for each one.
+        for (let step = 0; step < 4 && ik.running; step++) solveIKStep();
+        syncControls();
+        renderPose();
+    }
+    orbit.update();
+    if (!dirty) return;
+    projection.position.set(marker.position.x, marker.position.y, .001);
+    projection.children[0].scale.z = marker.position.z;
+    projection.visible = grid.visible;
+    marker.quaternion.copy(marker.parent.quaternion).invert().multiply(camera.quaternion);
+    renderer.render(scene, camera);
+    drawGizmo();
+    dirty = false;
+}
+
+try {
+    initScene();
+} catch (error) {
+    console.error(error);
+    scene = null;
+    $('scene').textContent = '3D view unavailable. Check your connection and enable WebGL, then reload.';
+    $('viewport').querySelectorAll('button, select').forEach(element => element.disabled = true);
+    $('live').hidden = !window.THREE;
+    if (!window.THREE) $('position').textContent = $('angles').textContent = 'Unavailable';
+}
+resetRobot();
+if (scene) animate();
+</script>
 </body>
 </html>

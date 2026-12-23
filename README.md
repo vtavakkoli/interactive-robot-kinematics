@@ -1,96 +1,55 @@
-# Interactive Robot Kinematics
+[![Interactive Robot Kinematics — 3D simulator with a four-axis SCARA arm](simulator.webp)](https://vtavakkoli.github.io/interactive-robot-kinematics/)
 
-An educational and research-oriented browser-based 3D simulator for robot arm kinematics. This project runs entirely in the browser and is designed to help learners and researchers experiment with Denavit-Hartenberg (DH) modeling, forward kinematics, and inverse kinematics in real time.
+[**Open the simulator**](https://vtavakkoli.github.io/interactive-robot-kinematics/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
-![Interactive Robot Kinematics Demo](Interactive_Robot_Builder.gif)
+## Try the four-axis arm
 
-## Live Demo
+1. Drag **q1** and **q2** to rotate the links. Watch the X and Y coordinates change under **End-effector pose**.
+2. Increase **q3** to lower the tool. Rotate **q4** to change its orientation without moving the wrist.
+3. Choose **Reset robot**, then **Move to target**. The violet marker shows the requested position. Its dashed line drops to the XY plane.
+4. Switch on **Joint frames** to see how each local coordinate system moves. Use **Top**, **Front** or **Side** to inspect the chain from a fixed direction.
 
-🚀 **This project is already live on GitHub Pages:**
+Drag to orbit, right-drag to pan and scroll to zoom. On a touchscreen, use one finger to orbit and two to pan or pinch. **Fit robot to view** recentres the model.
 
-### https://vtavakkoli.github.io/interactive-robot-kinematics/
+## Build a custom chain
 
----
+Use **Add joint** to append a revolute or prismatic joint. Edit the unshaded Denavit–Hartenberg (DH) cells directly. Press **Enter** to save or **Escape** to cancel. The orange cells follow the joint controls.
 
-## Overview
+| Parameter | Meaning | Unit | Controlled by |
+| --- | --- | --- | --- |
+| α | Link twist | Degrees | DH table |
+| a | Link length | Metres | DH table |
+| d | Link offset | Metres | Slider for prismatic joints, table otherwise |
+| θ | Joint angle | Degrees | Slider for revolute joints, table otherwise |
 
-**Interactive Robot Kinematics** is a single-file web simulator (`index.html`) built for clarity, accessibility, and hands-on learning. The app allows users to create and modify serial robot arms directly in the browser while observing geometric and kinematic effects instantly in a 3D scene.
+**Standard DH** uses joints numbered from 1. **Modified DH (Craig)** uses joints numbered from 0. Changing the convention reinterprets the current values, so the resulting arm can change shape.
 
-The repository intentionally keeps a simple static structure to preserve GitHub Pages compatibility and educational transparency.
+### Reading the results
 
-## Features
+The simulator reports the final DH frame relative to the robot base, with Z pointing up. Position is in metres. Roll, pitch and yaw use degrees and the ZYX rotation convention. The gripper extends beyond the frame origin.
 
-- **Standard and Modified DH conventions**
-  - Switch between Standard DH and Modified DH (Craig) conventions.
-- **Revolute and prismatic joints**
-  - Add/remove links dynamically with support for both joint types.
-- **Forward kinematics**
-  - Manipulate joint variables (`q`) and observe resulting end-effector pose.
-- **Inverse kinematics**
-  - Move toward a Cartesian target using an iterative Jacobian-transpose-based approach.
-- **Editable DH table**
-  - Click-to-edit DH parameters (`α`, `a`, `d`, `θ`) directly in the interface.
-- **Real-time 3D visualization**
-  - Rendered with Three.js with coordinate frames, links, joints, and end-effector updates.
+Inverse kinematics uses a Jacobian transpose update for position only. It stops within 5 mm of the target or after 500 iterations. A different starting pose may help if the solver stops early. The model illustrates kinematics and does not enforce mechanical limits or check collisions.
 
-## Tech Stack
+## Run locally
 
-- **HTML, CSS, JavaScript**
-- **Three.js**
-- **lil-gui**
-
-## Usage
-
-### In the live app
-
-1. Add revolute/prismatic joints from **Settings & Actions**.
-2. Tune joint variables in **Joint Controls (q)**.
-3. Edit geometric DH values from the table on the left.
-4. Select DH convention (Standard or Modified).
-5. Set IK target coordinates and click **Go to Target**.
-
-### Run locally (no build required)
-
-Because this is a static single-file app, local usage is simple:
+Open `index.html` in a WebGL-enabled browser, or serve the project locally.
 
 ```bash
 git clone https://github.com/vtavakkoli/interactive-robot-kinematics.git
 cd interactive-robot-kinematics
-```
-
-Open `index.html` directly in your browser, or use a lightweight static server if preferred.
-
-Examples:
-
-```bash
-# Python 3
 python -m http.server 8000
-# Then open http://localhost:8000
 ```
 
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Open [localhost:8000](http://localhost:8000). The simulator runs in a single HTML file and loads Three.js r128 and OrbitControls from CDNs. An internet connection is required to fetch these dependencies. No build step or application server is needed.
 
 ## Roadmap
 
-Planned future improvements include:
+- Joint limits and singularity diagnostics
+- Improved inverse kinematics and trajectory planning
+- URDF and robot configuration import and export
 
-- Joint limits
-- Singularity awareness and diagnostics
-- Improved inverse kinematics solver
-- URDF import/export
-- Trajectory planning
-- Export/import of robot configurations
+## Project
 
-## Author
+Created by **Vahid Tavakkoli** for robotics education and experimentation. Contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 
-Written by **Vahid Tavakkoli (2026)**.
-
-## License
-
-This project is licensed under the **MIT License**.
-
-Copyright (c) 2026 Vahid Tavakkoli
-
-See [LICENSE](LICENSE) for full text.
+Copyright © 2026 Vahid Tavakkoli. Released under the [MIT license](LICENSE).
