@@ -53,3 +53,9 @@ Open [localhost:8000](http://localhost:8000). The simulator runs in a single HTM
 Created by **Vahid Tavakkoli** for robotics education and experimentation. Contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 
 Copyright © 2026 Vahid Tavakkoli. Released under the [MIT license](LICENSE).
+
+## Six-axis industrial presets
+
+Choose **Starting model** to load UR3e, UR5e, UR10e, UR16e, UR20 or UR30. Confirm to replace the current chain. Reset restores the selected preset. Each includes an editable standard DH table, a bent starting pose and a nearby reachable position target. Select SCARA to return to the original exercise.
+
+Geometry uses [Universal Robots' nominal DH parameters](https://www.universal-robots.com/articles/ur/application-installation/dh-parameters-for-calculations-of-kinematics-and-dynamics/) in metres and degrees. The rendered housings and gripper are illustrative. Frame 6 is the flange. The simulator omits installation calibration, joint limits and collision checks. Use only for education.

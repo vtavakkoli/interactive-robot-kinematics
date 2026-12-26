@@ -122,6 +122,11 @@
     }
     #panel section { padding: var(--gap) var(--pad); border-bottom: 1px solid var(--line) }
     #panel section:last-child { border: 0 }
+    #modelLibrary { display: grid; gap: 7px }
+    #modelLibrary label { font-weight: 600; font-size: 13px }
+    #modelLibrary .select { border: 1px solid var(--line); background: #f5f8fc; border-radius: 7px }
+    #model { width: 100%; font-weight: 600; color: var(--ink) }
+    #modelLibrary small { font-size: 11px; color: var(--muted) }
     #joints { flex: 1; display: flex; flex-direction: column; gap: var(--gap) }
     .count { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 5px; background: #eef2f6; color: #506077 }
     #controls { display: grid; gap: calc(.8 * var(--gap)); flex: 1; align-content: space-evenly }
@@ -295,6 +300,13 @@
         </div>
     </section>
     <aside id="panel" aria-label="Robot controls">
+        <section id="modelLibrary">
+            <label for="model">Starting model</label>
+            <div class="select"><select id="model">
+                <option value="SCARA">SCARA · 4 axes</option>
+            </select><span data-icon="down"></span></div>
+            <small>Nominal geometry · educational use</small>
+        </section>
         <section id="joints">
             <div class="row"><h2 data-icon="sliders">Joint controls</h2><span class="count" id="count"></span></div>
             <div id="controls"></div>
@@ -314,9 +326,9 @@
             <h2 data-icon="target">Inverse kinematics</h2>
             <p class="caption">Target position (m)</p>
             <div class="fields">
-                <label class="field"><b class="x">X</b><input id="x" aria-label="Target X in metres" type="number" step=".01" min="-2" max="2"></label>
-                <label class="field"><b class="y">Y</b><input id="y" aria-label="Target Y in metres" type="number" step=".01" min="-2" max="2"></label>
-                <label class="field"><b class="z">Z</b><input id="z" aria-label="Target Z in metres" type="number" step=".01" min="0" max="2"></label>
+                <label class="field"><b class="x">X</b><input id="x" aria-label="Target X in metres" type="number" step=".001" min="-2" max="2"></label>
+                <label class="field"><b class="y">Y</b><input id="y" aria-label="Target Y in metres" type="number" step=".001" min="-2" max="2"></label>
+                <label class="field"><b class="z">Z</b><input id="z" aria-label="Target Z in metres" type="number" step=".001" min="0" max="2"></label>
             </div>
             <div class="actions">
                 <button id="move" class="primary" data-icon="play">Move to target</button>
@@ -398,17 +410,51 @@ function joint(type, theta_deg, d, a, alpha_deg) {
     return { type, theta_deg, d, a, alpha_deg };
 }
 
+// Nominal standard DH in metres. Columns are d1, a2, a3, d4, d5, d6.
+// Source and scope are documented in README.md.
+const industrial = {
+    UR3e:  [.15185, -.24355, -.2132,  .13105, .08535, .0921],
+    UR5e:  [.1625,  -.425,   -.3922,  .1333,  .0997,  .0996],
+    UR10e: [.1807,  -.6127,  -.57155, .17415, .11985, .11655],
+    UR16e: [.1807,  -.4784,  -.36,    .17415, .11985, .11655],
+    UR20:  [.2363,  -.8620,  -.7287,  .2010,  .1593,  .1543],
+    UR30:  [.2363,  -.6370,  -.5037,  .2010,  .1593,  .1543]
+};
+let selectedPreset = 'SCARA';
+for (const name of Object.keys(industrial)) {
+    $('model').add(new Option('Universal Robots · ' + name, name));
+}
+
 function resetRobot() {
-    // The sample SCARA arm starts bent so the two links and tool slide are visible.
-    dhParams = [
-        joint('revolute', -15, 0.665, 0.25, 0),
-        joint('revolute', 60, 0, 0.25, 180),
-        joint('prismatic', 0, 0.14, 0, 0),
-        joint('revolute', 0, 0, 0, 0)
-    ];
     $('convention').value = settings.convention = 'standard';
-    ik.target = [0.35, -0.17, 0.49];
-    targetFields.forEach((field, i) => field.value = ik.target[i].toFixed(2));
+    if (selectedPreset === 'SCARA') {
+        dhParams = [
+            joint('revolute', -15, 0.665, 0.25, 0),
+            joint('revolute', 60, 0, 0.25, 180),
+            joint('prismatic', 0, 0.14, 0, 0),
+            joint('revolute', 0, 0, 0, 0)
+        ];
+        ik.target = [0.35, -0.17, 0.49];
+    } else {
+        const [d1, a2, a3, d4, d5, d6] = industrial[selectedPreset];
+        dhParams = [
+            joint('revolute', 155, d1, 0, 90),
+            joint('revolute', -75, 0, a2, 0),
+            joint('revolute', 95, 0, a3, 0),
+            joint('revolute', -110, d4, 0, 90),
+            joint('revolute', -90, d5, 0, -90),
+            joint('revolute', 0, d6, 0, 0)
+        ];
+        // Derive a reachable exercise from a second pose, 15 degrees around the base.
+        const reach = -a2 * Math.cos(75 * Math.PI / 180) - a3 * Math.cos(20 * Math.PI / 180) + d5;
+        const height = d1 - a2 * Math.sin(75 * Math.PI / 180) + a3 * Math.sin(20 * Math.PI / 180) - d6;
+        const beta = 170 * Math.PI / 180;
+        ik.target = [-reach * Math.cos(beta) + d4 * Math.sin(beta),
+                     -reach * Math.sin(beta) - d4 * Math.cos(beta), height]
+                     .map(x => Number(x.toFixed(3)));
+    }
+    $('model').value = selectedPreset;
+    targetFields.forEach((field, i) => field.value = ik.target[i].toFixed(3));
     rebuildControls();
     if (scene) {
         marker.position.fromArray(ik.target);
@@ -416,6 +462,14 @@ function resetRobot() {
         fitView(true);
     }
 }
+
+$('model').onchange = () => {
+    const next = $('model').value;
+    $('model').value = selectedPreset;
+    confirmAction('Load ' + next + '?', 'This replaces the current chain, joint settings and target.',
+        'Load model', () => { selectedPreset = next; resetRobot(); });
+};
+
 
 function stopIK(message = '') {
     ik.running = false;
@@ -502,7 +556,7 @@ function rebuildControls() {
                 input.type = 'number';
                 input.step = 'any';
                 input.setAttribute('aria-label', name + ' ' + parameter);
-                numericEdit(input, () => p[key], n => p[key] = n, key.endsWith('deg') ? 1 : 3);
+                numericEdit(input, () => p[key], n => p[key] = n, key.endsWith('deg') ? 1 : 5);
                 cell.append(input);
             }
         }
@@ -548,7 +602,7 @@ function showChoices(open) {
     $('add').setAttribute('aria-expanded', open);
 }
 $('guide').onclick = () => $('help').showModal();
-$('reset').onclick = () => confirmAction('Reset robot?', 'Replace the current chain and target with the example robot.', 'Reset robot', resetRobot);
+$('reset').onclick = () => confirmAction('Reset robot?', 'Replace the current chain and target with the selected starting model.', 'Reset robot', resetRobot);
 $('clear').onclick = () => confirmAction('Clear all joints?', 'This removes the entire chain. You can load the example again with Reset robot.', 'Clear all', () => {
     dhParams = [];
     rebuildControls();
@@ -578,7 +632,7 @@ $('convention').onchange = event => {
     if (scene) fitView();
 };
 targetFields.forEach((field, i) => {
-    numericEdit(field, () => ik.target[i], n => ik.target[i] = n, 2);
+    numericEdit(field, () => ik.target[i], n => ik.target[i] = n, 3);
     let previous;
     field.addEventListener('focus', () => previous = ik.target[i]);
     field.addEventListener('keydown', event => {
@@ -634,16 +688,21 @@ function solveIKStep() {
     if (error.length() < .005) return stopIK('Target reached within 5 mm.');
     if (ik.iteration >= ik.maxIterations) return stopIK('Target not reached. Try another position or starting pose.');
     ik.iteration++;
-    // Jacobian transpose update, using the active joint axis in the selected convention.
-    dhParams.forEach((p, i) => {
+    // Bound the transpose step for longer six-axis chains.
+    let normSquared = 0;
+    const columns = dhParams.map((p, i) => {
         const frame = transforms[settings.convention === 'standard' ? i : i + 1];
         const axis = new THREE.Vector3().setFromMatrixColumn(frame, 2).normalize();
-        if (p.type === 'revolute') {
-            const column = axis.cross(end.clone().sub(origin(frame)));
-            p.theta_deg += THREE.MathUtils.radToDeg(.5 * column.dot(error));
-        } else {
-            p.d += .5 * axis.dot(error);
-        }
+        const column = p.type === 'revolute' ? axis.cross(end.clone().sub(origin(frame))) : axis;
+        normSquared += column.lengthSq();
+        return column;
+    });
+    const gain = Math.min(.5, 1.5 / Math.max(normSquared, 1e-9));
+    // Jacobian transpose update, using the active joint axis in the selected convention.
+    dhParams.forEach((p, i) => {
+        const delta = gain * columns[i].dot(error);
+        if (p.type === 'revolute') p.theta_deg += THREE.MathUtils.radToDeg(delta);
+        else p.d += delta;
     });
     computeTransforms();
 }
